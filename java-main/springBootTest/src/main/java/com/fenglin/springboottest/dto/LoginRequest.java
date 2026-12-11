@@ -6,12 +6,12 @@ import lombok.Data;
 /**
  * 登录请求入参
  *
- * <p>凭「夫君名讳（username）+ 结契暗语」结契，不使用邮箱、手机号登录。</p>
+ * <p>凭「夫君名讳（username）或已绑定的手机号 + 结契暗语」结契。</p>
  */
 @Data
 public class LoginRequest {
 
-    /** 登录账号：夫君名讳（用户名） */
+    /** 登录账号：夫君名讳（用户名）或已绑定的手机号 */
     @NotBlank(message = "夫君还不肯报名吗？")
     private String account;
 

@@ -324,8 +324,13 @@ public class DatingService {
 
         boolean liked;
         if (old != null) {
-            likeMapper.deleteById(old.getId());
-            adjustCount(workId, "like_count", -1);
+            // 只在实际删掉一行时才减计数：并发两次取消时，第二次 delete 影响 0 行，
+            // 若仍减 1 会把 like_count 扣成 -1 后被 GREATEST 截断，造成计数被多减一次。
+            int deleted = likeMapper.delete(new LambdaQueryWrapper<DatingLike>()
+                    .eq(DatingLike::getId, old.getId()));
+            if (deleted > 0) {
+                adjustCount(workId, "like_count", -1);
+            }
             liked = false;
         } else {
             try {

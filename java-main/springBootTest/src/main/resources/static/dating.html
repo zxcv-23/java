@@ -77,7 +77,19 @@
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(238px,1fr));gap:16px}
   .card{border:1px solid var(--line);border-radius:18px;padding:22px 18px 18px;background:#fff;
     text-align:center;transition:.2s;position:relative;overflow:hidden;cursor:pointer}
-  .card:hover{transform:translateY(-3px);box-shadow:var(--shadow-hi);border-color:#dfe1e5}
+  .card:hover{transform:translateY(-3px);box-shadow:0 12px 32px rgba(224,69,95,.16);border-color:#f3c9d1}
+  /* 华丽描金流光：悬停时金色光泽扫过卡片 */
+  .card::after{content:"";position:absolute;top:0;left:-70%;width:60%;height:100%;
+    background:linear-gradient(120deg,transparent,rgba(181,138,60,.14),rgba(224,69,95,.10),transparent);
+    transform:skewX(-18deg);pointer-events:none;transition:left .7s ease;z-index:1}
+  .card:hover::after{left:130%}
+  .card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;z-index:2;
+    background:conic-gradient(from var(--card-angle,0deg),transparent 0deg,#b58a3c 70deg,#e0455f 140deg,transparent 230deg);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:opacity .3s}
+  .card:hover::before{opacity:.9;animation:cardGold 4s linear infinite}
+  @property --card-angle{syntax:'<angle>';initial-value:0deg;inherits:false}
+  @keyframes cardGold{to{--card-angle:360deg}}
   .avatar{width:84px;height:84px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;
     justify-content:center;font-size:32px;font-weight:600;color:#fff;overflow:hidden;
     position:relative;background:linear-gradient(135deg,#f6a5b6,#e0455f)}
@@ -388,9 +400,22 @@
     .profile-info h2{font-size:21px}
     .chat-panel{right:0;width:100vw;height:78vh}
   }
+
+  /* ---------- 华丽特效：点赞时升起的爱心粒子 ---------- */
+  #fxLayer{position:fixed;inset:0;pointer-events:none;z-index:9999;overflow:hidden}
+  .fx-heart{position:absolute;font-size:22px;will-change:transform,opacity;
+    animation:fxRise 1.15s cubic-bezier(.22,1,.36,1) forwards;filter:drop-shadow(0 0 6px rgba(224,69,95,.4))}
+  @keyframes fxRise{
+    0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(0)}
+    18%{opacity:1}
+    100%{opacity:0;transform:translate(calc(-50% + var(--dx,0px)),calc(-50% - 150px)) scale(1.35) rotate(var(--rot,20deg))}
+  }
+  @media (prefers-reduced-motion: reduce){#fxLayer{display:none}}
 </style>
 </head>
 <body>
+
+<div id="fxLayer" aria-hidden="true"></div>
 
 <header>
   <div class="brand">
@@ -627,6 +652,26 @@ async function api(path, opts) {
     message: (json && json.message) || (res.ok ? '' : '请求失败（' + res.status + '）'),
     data: json ? json.data : null
   };
+}
+
+/** 华丽特效：在坐标处升起一簇爱心（点赞反馈） */
+function heartBurst(x, y) {
+  const layer = $('fxLayer');
+  if (!layer || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  const glyphs = ['❤️', '💕', '💗', '✨', '🌸'];
+  for (let i = 0; i < 9; i++) {
+    const s = document.createElement('span');
+    s.className = 'fx-heart';
+    s.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
+    s.style.left = x + (Math.random() - .5) * 46 + 'px';
+    s.style.top = y + (Math.random() - .5) * 20 + 'px';
+    s.style.fontSize = (15 + Math.random() * 14) + 'px';
+    s.style.setProperty('--dx', (Math.random() - .5) * 90 + 'px');
+    s.style.setProperty('--rot', (Math.random() * 80 - 40) + 'deg');
+    s.style.animationDelay = (i * 0.035) + 's';
+    layer.appendChild(s);
+    setTimeout(() => s.remove(), 1500);
+  }
 }
 
 function toast(msg) {
@@ -873,6 +918,8 @@ async function openProfile(userId) {
   $('worksEmpty').style.display = 'none';
 
   const r = await api('/api/dating/users/' + userId);
+  // 竞态保护：快速连点两位嘉宾时，慢的那次响应不能覆盖当前主页
+  if (state.profileUserId !== Number(userId)) return;
   if (!r.ok) {
     $('profileContent').innerHTML = '<div class="empty"><div class="ico">⚠️</div><h3>打不开这位有缘人的主页</h3><p>' + esc(r.message || '请稍后再试') + '</p></div>';
     return;
@@ -1359,7 +1406,18 @@ function uploadFile(file, kind, onProgress) {
       let json = null;
       try { json = JSON.parse(xhr.responseText); } catch (e) {}
       if (xhr.status === 200 && json && json.code === 200) resolve({ ok: true, url: json.data });
-      else resolve({ ok: false, message: (json && json.message) || ('上传失败（' + xhr.status + '）') });
+      else {
+        // 与 api() 保持一致：上传途中 token 过期也要清登录态并提示回主站重登
+        if (xhr.status === 401 || (json && json.code === 401)) {
+          if (loggedIn()) {
+            state.auth = null;
+            try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+            renderLoginTip();
+            toast('登录已过期，请回主站重新登录后再上传');
+          }
+        }
+        resolve({ ok: false, message: (json && json.message) || ('上传失败（' + xhr.status + '）') });
+      }
     };
     xhr.onerror = () => resolve({ ok: false, message: '网络错误，上传中断' });
     xhr.send(fd);
@@ -1606,7 +1664,7 @@ $('filters').addEventListener('click', e => {
 /* 卡片：点赞 / 左边主页按钮 / 其余区域进主页 */
 $('grid').addEventListener('click', e => {
   const like = e.target.closest('[data-like]');
-  if (like) { e.stopPropagation(); toggleLike(like.dataset.like); return; }
+  if (like) { e.stopPropagation(); if (loggedIn()) heartBurst(e.clientX, e.clientY); toggleLike(like.dataset.like); return; }
   const open = e.target.closest('[data-open],[data-profile]');
   if (open) openProfile(open.dataset.open || open.dataset.profile);
 });
@@ -1620,7 +1678,7 @@ $('viewTabs').addEventListener('click', e => {
 /* 广场作品：点赞 / 打开详情 */
 $('squareGrid').addEventListener('click', e => {
   const likeBtn = e.target.closest('[data-wlike]');
-  if (likeBtn) { e.stopPropagation(); toggleWorkLike(likeBtn.dataset.wlike); return; }
+  if (likeBtn) { e.stopPropagation(); if (loggedIn() && !likeBtn.classList.contains('on')) heartBurst(e.clientX, e.clientY); toggleWorkLike(likeBtn.dataset.wlike); return; }
   const card = e.target.closest('[data-fwork]');
   if (card) {
     const w = (state.feed || [])[Number(card.dataset.fwork)];
@@ -1673,7 +1731,7 @@ $('profilePage').addEventListener('click', e => {
 /* 作品网格点击 */
 $('worksGrid').addEventListener('click', e => {
   const likeBtn = e.target.closest('[data-wlike]');
-  if (likeBtn) { e.stopPropagation(); toggleWorkLike(likeBtn.dataset.wlike); return; }
+  if (likeBtn) { e.stopPropagation(); if (loggedIn() && !likeBtn.classList.contains('on')) heartBurst(e.clientX, e.clientY); toggleWorkLike(likeBtn.dataset.wlike); return; }
   const card = e.target.closest('[data-work]');
   if (card) openWorkDetail(card.dataset.work);
 });

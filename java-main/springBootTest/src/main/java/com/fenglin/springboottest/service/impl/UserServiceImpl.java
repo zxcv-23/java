@@ -65,9 +65,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             throw new BusinessException("夫君还不肯报名吗？");
         }
 
-        // 1. 按夫君名讳查找用户（仅支持用户名登录）
+        // 1. 先按夫君名讳精确查找；没有命中再按已绑定的手机号查找。
+        //    用户名优先，避免「某人的用户名恰好等于另一人的手机号」时误登录到错误账号。
         User user = baseMapper.selectOne(
                 new LambdaQueryWrapper<User>().eq(User::getUsername, username));
+        if (user == null && username.matches("\\d{11}")) {
+            user = baseMapper.selectOne(
+                    new LambdaQueryWrapper<User>().eq(User::getPhone, username));
+        }
 
         // 2. 校验账号状态（在密码比对之前，禁用账号不泄露密码对错）
         if (user != null && (user.getStatus() == null || user.getStatus() != 1)) {

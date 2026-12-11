@@ -2,6 +2,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { ADMIN_UNAUTHORIZED_EVENT, clearAdmin } from './utils/adminApi'
 import AnimeBackground from './components/AnimeBackground.vue'
+import GlamourFX from './components/GlamourFX.vue'
 import LoginCard from './components/LoginCard.vue'
 import RegisterCard from './components/RegisterCard.vue'
 import HeartLayer from './components/HeartLayer.vue'
@@ -13,6 +14,7 @@ import BackendStatusBanner from './components/BackendStatusBanner.vue'
 import MemoBoard from './components/MemoBoard.vue'
 
 const heartLayer = ref(null)
+const fxLayer = ref(null)
 // 模式：login | register | home | admin-login | admin | profile | memo
 const mode = ref('login')
 const currentUser = ref(null)
@@ -94,6 +96,7 @@ function onAdminUnauthorized() {
 // 登录/注册成功后：子组件抛出 celebrate 事件（携带卡片位置），交给爱心雨图层
 function onCelebrate(rect) {
   heartLayer.value && heartLayer.value.rain(rect)
+  fxLayer.value && fxLayer.value.burst(rect)
 }
 
 // 退出前台登录 → 清除会话并返回登录页
@@ -239,6 +242,7 @@ function backToHome() {
 
 <template>
   <AnimeBackground />
+  <GlamourFX ref="fxLayer" />
   <BackendStatusBanner />
   <div v-if="mode === 'login' || mode === 'register'" class="switch" role="tablist">
     <button type="button" :class="{ active: mode === 'login' }" @click="mode = 'login'">缔 结 婚 约</button>

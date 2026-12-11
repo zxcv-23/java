@@ -81,6 +81,17 @@ const win = ref(false)
 const msg = ref('')
 const started = computed(() => !!ling.value)
 let timer = null
+let aiTimeouts = []
+// 统一登记延时回调，重开/卸载时一并清除，避免旧回合的「社长」抢先出手
+function laterAI(fn, ms) {
+  const id = setTimeout(fn, ms)
+  aiTimeouts.push(id)
+  return id
+}
+function clearAI() {
+  aiTimeouts.forEach(clearTimeout)
+  aiTimeouts = []
+}
 
 const rest = () => pool.value.filter(p => !used.value.has(p.i))
 
@@ -97,7 +108,8 @@ function begin(l) {
   win.value = false
   msg.value = ''
   turn.value = 'ai'
-  setTimeout(aiMove, 500)
+  clearAI()          // 重开时清掉上一局残留的出手定时
+  laterAI(aiMove, 500)
 }
 function aiMove() {
   if (over.value) return
@@ -141,7 +153,7 @@ function choose(p) {
   msg.value = ''
   turn.value = 'ai'
   if (scroll.value.length >= ROUND_WIN * 2) { finish(true); return }
-  setTimeout(aiMove, 900)
+  laterAI(aiMove, 900)
 }
 function finish(w) {
   if (over.value) return
@@ -163,7 +175,7 @@ onMounted(() => {
     }
   }, 1000)
 })
-onUnmounted(() => clearInterval(timer))
+onUnmounted(() => { clearInterval(timer); clearAI() })
 </script>
 
 <template>

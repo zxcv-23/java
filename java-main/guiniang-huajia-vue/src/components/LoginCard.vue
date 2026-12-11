@@ -1,6 +1,7 @@
 <script setup>
 import { ref, nextTick } from 'vue'
 import HeroCrest from './HeroCrest.vue'
+import CeremonySeal from './CeremonySeal.vue'
 
 const emit = defineEmits(['celebrate', 'switch', 'loggedIn'])
 
@@ -79,6 +80,7 @@ async function onSubmit() {
 
 <template>
   <div v-tilt="{ strength: 5 }" class="tilt-wrap">
+  <CeremonySeal />
   <main ref="cardEl" class="card" :class="{ shake: shaking }">
     <HeroCrest :size="112" class="login-crest" />
 
@@ -142,6 +144,7 @@ async function onSubmit() {
 </template>
 
 <style scoped>
+.tilt-wrap{ position:relative; }
 /* ---------- 卡片 ---------- */
 .card{
   position:relative; z-index:5;

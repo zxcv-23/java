@@ -8,6 +8,7 @@
 - 前台注册/登录 + 个人中心：
   - `POST /api/user/register` `{"username","password"}`（用户名 2~20 位，密码 6~32 位，BCrypt）
   - `POST /api/user/login` `{"account","password"}` → 用户信息 + **scope=user 的 JWT**
+    - `account` 支持**用户名或手机号**（2026-12-11 补齐）：`UserServiceImpl.login` 先按 username 精确查，未命中且 account 是 11 位数字时再按 `phone` 查；手机号在个人中心设置且有唯一性校验。用户名优先，避免某人的用户名撞上另一人的手机号。
   - `GET /api/profile`、`PUT /api/profile`、`POST /api/profile/avatar|password|logout`（需 `Authorization: Bearer <token>`，由 JwtInterceptor 保护）
   - `GET /api/home`、`GET /api/search`、`GET /user/test`（公开）
 - 已配置 CORS（`config/CorsConfig.java`），前端直连 8081

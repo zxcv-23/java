@@ -1,6 +1,7 @@
 <script setup>
 import { ref, nextTick } from 'vue'
 import HeroCrest from './HeroCrest.vue'
+import CeremonySeal from './CeremonySeal.vue'
 
 const emit = defineEmits(['celebrate', 'switch', 'loggedIn'])
 
@@ -64,6 +65,25 @@ async function onSubmit() {
     })
     const json = await res.json()
     if (res.ok && json.code === 200) {
+      // 注册接口只返回 Result<Void>（无 token），必须紧接着登录一次拿到 JWT，
+      // 否则 App.goHome() 读 storage 得到 null，会以「未登录」状态进首页。
+      try {
+        const loginRes = await fetch('http://127.0.0.1:8081/api/user/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ account: u, password: pw })
+        })
+        const loginJson = await loginRes.json()
+        if (loginRes.ok && loginJson.code === 200) {
+          window.sessionStorage.setItem('guiniang_user', JSON.stringify(loginJson.data || {}))
+        } else {
+          throw new Error(loginJson.message || '自动登录失败')
+        }
+      } catch (e) {
+        loading.value = false
+        showHint('新生已录入，但自动结契失败，请返回缔结婚约页登录')
+        return
+      }
       loading.value = false
       success.value = true
       // 通知父组件：花嫁害羞 + 全屏爱心雨（带上卡片位置供粒子定位）
@@ -83,6 +103,7 @@ async function onSubmit() {
 
 <template>
   <div v-tilt="{ strength: 5 }" class="tilt-wrap">
+  <CeremonySeal />
   <main ref="cardEl" class="card" :class="{ shake: shaking }">
     <HeroCrest :size="112" class="login-crest" />
 
@@ -161,6 +182,7 @@ async function onSubmit() {
 </template>
 
 <style scoped>
+.tilt-wrap{ position:relative; }
 /* ---------- 卡片（与登录页一致） ---------- */
 .card{
   position:relative; z-index:5;

@@ -277,7 +277,9 @@ function clearCategory() {
 }
 
 // 搜索（支持关键词 + 分类）
+let searchSeq = 0   // 竞态保护：只接受最后一次搜索的响应
 async function onSearch(q, catId) {
+  const seq = ++searchSeq
   const kw = (q ?? keyword.value).trim()
   keyword.value = kw
   const cid = catId !== undefined ? catId : selectedCategoryId.value
@@ -300,6 +302,7 @@ async function onSearch(q, catId) {
       headers: { 'Content-Type': 'application/json' }
     })
     const json = await res.json()
+    if (seq !== searchSeq) return   // 已有更新的搜索发出，丢弃这次过期结果
     if (res.ok && json.code === 200) {
       results.value = Array.isArray(json.data) ? json.data : []
       if (!results.value.length) notice.value = json.message || '冥河寂寂，未见与此相关的姻缘。'
@@ -307,12 +310,13 @@ async function onSearch(q, catId) {
       notice.value = json.message || '寻觅受阻，请稍后再试'
     }
   } catch (e) {
+    if (seq !== searchSeq) return
     // 后端未起：明确提示，并以「示例」卡片展示排版，绝不伪造真实数据
     notice.value = '冥府信道未通 · 后端搜索接口待实现。下列为示例展示，真实数据将由接口返回。'
     demoMode.value = true
     results.value = buildDemo(kw)
   } finally {
-    loading.value = false
+    if (seq === searchSeq) loading.value = false
   }
 }
 
@@ -598,6 +602,7 @@ function openMyGames() {
 
     <!-- ============ 英雄区 + 搜索栏 ============ -->
     <section class="hero">
+      <div class="hero-aura" aria-hidden="true"><i></i><i></i><i></i></div>
       <HeroCrest class="hero-crest" :size="128" />
       <h1 class="hero-title">夫君，今夜想寻觅什么？</h1>
       <p class="hero-sub">月老在此执笔，为你牵起每一段尘缘</p>
@@ -937,7 +942,7 @@ function openMyGames() {
 .logout:hover{ color:#fff; background:rgba(232,74,120,.25); }
 
 .page-toast{
-  position:fixed; left:50%; top:76px; transform:translateX(-50%); z-index:30;
+  position:fixed; left:50%; top:76px; transform:translateX(-50%); z-index:70;
   padding:9px 20px; border-radius:999px; font-size:13px; color:#fff;
   background:linear-gradient(180deg,#9B6BD6,#6A3AA0);
   box-shadow:0 8px 20px rgba(106,58,160,.5);
@@ -950,8 +955,26 @@ function openMyGames() {
   flex:0 0 auto; text-align:center;
   padding:clamp(40px,8vh,90px) 16px 24px;
 }
+/* 英雄区背后的多层光晕涟漪 */
+.hero{ position:relative; }
+.hero-aura{
+  position:absolute; left:50%; top:74px; width:360px; height:360px;
+  transform:translate(-50%,-50%); pointer-events:none; z-index:0;
+}
+.hero-aura i{
+  position:absolute; inset:0; border-radius:50%;
+  background:radial-gradient(circle, rgba(255,179,200,.20) 0%, rgba(244,213,139,.10) 42%, transparent 70%);
+  animation:auraPulse 5s ease-out infinite;
+}
+.hero-aura i:nth-child(2){ animation-delay:1.6s; }
+.hero-aura i:nth-child(3){ animation-delay:3.2s; }
+@keyframes auraPulse{
+  0%{ transform:scale(.55); opacity:0; }
+  30%{ opacity:.85; }
+  100%{ transform:scale(1.35); opacity:0; }
+}
 .hero-crest{
-  margin:0 auto 4px; display:block;
+  margin:0 auto 4px; display:block; position:relative; z-index:1;
 }
 .hero-title{
   margin:6px 0 6px; font-size:clamp(24px,4.4vw,36px); letter-spacing:3px; line-height:1.25;
